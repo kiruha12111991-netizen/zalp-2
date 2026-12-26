@@ -77,7 +77,6 @@ body {
 	text-align: center;
 	z-index: 1;
 }
-
 #canvas { transform: scale(var(--zalp-safe-scale, 1)); transform-origin: top center; }
 #zalp-music-toggle {
  position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));
@@ -90,7 +89,7 @@ body {
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
-	<link rel="manifest" href="manifest.webmanifest?v=efe3ecb4a7db">
+	<link rel="manifest" href="manifest.webmanifest?v=deb295b334f8">
 	</head>
 	<body>
 		<canvas id="canvas">
@@ -135,10 +134,10 @@ body {
 			<div id="status-notice"></div>
 		</div>
 
-		<script>window.zalpBuild="efe3ecb4a7db";</script>
-		<script src="index.js?v=efe3ecb4a7db"></script>
+		<script>window.zalpBuild="deb295b334f8";</script>
+		<script src="index.js?v=deb295b334f8"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":38853328,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":39290736,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -207,7 +206,7 @@ if (zalpTitleNode) new MutationObserver(() => {
 		ack: (token) => storeGate.pending && storeGate.pending.token === token ? storeGate.pending.state : 'missing',
 		cancel: (token) => { if(storeGate.pending && storeGate.pending.token===token) storeGate.pending.state='cancelled'; },
 		begin: (token, key, encoded) => {
-			if (!window.zalpBoosterStore.canSpend() || typeof key !== 'string' || !key.startsWith('/userfs/') || !key.endsWith('/zalp_duel_profile_boss.cfg')) return false;
+			if (!window.zalpBoosterStore.canSpend() || typeof key !== 'string' || !key.startsWith('/userfs/') || !key.endsWith('/zalp_duel_profile_limits.cfg')) return false;
 			if (storeGate.pending && storeGate.pending.state === 'pending') return false;
 			const job = {token, state:'pending'};
 			storeGate.pending = job;
