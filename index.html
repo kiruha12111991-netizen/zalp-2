@@ -85,11 +85,21 @@ body {
 }
 #zalp-music-toggle[hidden] {display:none}
 #zalp-music-toggle:focus-visible {outline:2px solid #ffe3a5;outline-offset:2px}
+#zalp-haptics-toggle {
+ position:fixed;right:max(10px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom));
+ z-index:2;padding:9px 13px;background:linear-gradient(#1b5156,#123037);border:1px solid #c7a560;
+ color:#fff3cf;border-radius:12px;font:600 12px/1.2 system-ui,sans-serif;touch-action:manipulation;cursor:pointer
+}
+#zalp-haptics-toggle[hidden]{display:none}
+#zalp-haptics-toggle:disabled{opacity:.72;cursor:default}
+#zalp-haptics-toggle:focus-visible{outline:2px solid #ffe3a5;outline-offset:2px}
+#zalp-build-label{position:fixed;left:50%;transform:translateX(-50%);bottom:max(50px,calc(env(safe-area-inset-bottom) + 42px));font:10px/1.1 system-ui,sans-serif;white-space:nowrap;color:#9eb6b7;pointer-events:none;z-index:2}
+#zalp-build-label[hidden]{display:none}
 		</style>
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
-	<link rel="manifest" href="manifest.webmanifest?v=deb295b334f8">
+	<link rel="manifest" href="manifest.webmanifest?v=9c3e9fc535fe">
 	</head>
 	<body>
 		<canvas id="canvas">
@@ -98,6 +108,8 @@ body {
 
 <audio id="zalp-music" preload="none" playsinline></audio>
 <button id="zalp-music-toggle" type="button" hidden aria-pressed="false"></button>
+<button id="zalp-haptics-toggle" type="button" hidden aria-pressed="false"></button>
+<span id="zalp-build-label" hidden></span>
 <script>
 (function(){
  const audio=document.getElementById('zalp-music'),button=document.getElementById('zalp-music-toggle');
@@ -120,7 +132,7 @@ body {
   try{Promise.resolve(audio.play()).then(()=>{if(g!==generation)return;activated=true;if(!eligible())audio.pause()}).catch(()=>{}).finally(()=>{if(pending===g)pending=-1;sync()})}
   catch(_){if(pending===g)pending=-1;sync()}
  }
- function gesture(ev){if(ev.target===button||button.contains(ev.target)||document.hidden||!pageActive)return;foreground=true;start()}
+ function gesture(ev){if(ev.target===button||button.contains(ev.target)||ev.target===document.getElementById("zalp-haptics-toggle")||document.hidden||!pageActive)return;foreground=true;start()}
  button.addEventListener('click',ev=>{ev.stopPropagation();if(!audio.paused||pending===generation){enabled=false;prefSave();audio.pause()}else{enabled=true;prefSave();foreground=true;if(mediaError)loadTrack(index);start()}sync()});
  for(const name of ['pointerdown','touchend','keydown','click'])document.addEventListener(name,gesture,{capture:true,passive:true});
  audio.addEventListener('ended',()=>{if(!audio.ended)return;loadTrack(index+1);if(eligible())start();sync()});
@@ -136,8 +148,80 @@ body {
  document.addEventListener('visibilitychange',()=>{if(document.hidden)background();else if(document.hasFocus())foregroundNow()});
  function reserve(){const height=window.innerHeight||document.documentElement.clientHeight;const pad=Math.min(72,height*.12);document.documentElement.style.setProperty('--zalp-safe-scale',String((height-pad)/height))}
  window.addEventListener('resize',reserve,{passive:true});if(window.visualViewport)window.visualViewport.addEventListener('resize',reserve,{passive:true});
+ window.zalpMusicGesture=gesture;
  window.zalpMusicReady=function(){if(ready)return;ready=true;reserve();button.hidden=false;loadTrack(0);sync()};
  sync();
+}());
+</script>
+<script>
+(function(){
+ 'use strict';
+ const button=document.getElementById('zalp-haptics-toggle');
+ const pref='zalp2-haptics-enabled-v1';
+ const supported=typeof navigator.vibrate==='function' && Number(navigator.maxTouchPoints||0)>0;
+ let enabled=supported,ready=false,hadGesture=false,last=-Infinity;
+ try{enabled=supported&&localStorage.getItem(pref)!=='0'}catch(_){}
+ function sync(){
+   button.hidden=!ready;
+   button.disabled=!supported;
+   button.textContent=!supported?'Вибро: нет':enabled?'Вибро: вкл.':'Вибро: выкл.';
+   button.setAttribute('aria-pressed',String(enabled));
+   button.setAttribute('aria-label',!supported?'Вибрация не поддерживается этим браузером':enabled?'Выключить вибрацию':'Включить вибрацию');
+ }
+ function remember(){try{localStorage.setItem(pref,enabled?'1':'0')}catch(_){}}
+ function mark(ev){if(ev.isTrusted)hadGesture=true}
+ for(const name of ['pointerdown','touchend','keydown','click'])document.addEventListener(name,mark,{capture:true,passive:true});
+ button.addEventListener('click',ev=>{ev.stopPropagation();if(!supported)return;enabled=!enabled;remember();sync()});
+ window.zalpHapticsReady=function(){ready=true;sync()};
+ window.zalpHapticsPulse=function(kind){
+   if(kind!=='bomb'||!ready||!supported||!enabled||document.hidden||document.visibilityState!=='visible')return false;
+   if(navigator.userActivation ? !navigator.userActivation.hasBeenActive : !hadGesture)return false;
+   const now=performance.now();if(now-last<350)return false;
+   // Single bounded pulse, no amplitude guarantee, no chained pattern.
+   try{const ok=navigator.vibrate(75);if(ok===false)return false;last=now;return true}catch(_){return false}
+ };
+ sync();
+}());
+
+</script>
+<script>
+(function(){
+ 'use strict';
+ const canvas=document.getElementById('canvas');
+ let owner='',callback=null,owned=false,touchId=null,lastOwned=0;
+ function send(kind,touch,id){if(!callback)return;const r=canvas.getBoundingClientRect();if(!r.width||!r.height)return;callback(kind,touch?(touch.clientX-r.left)/r.width:0,touch?(touch.clientY-r.top)/r.height:0,id===null?-1:id)}
+ function cancel(){if(owned&&touchId!==null)send('cancel',null,touchId);owned=false;touchId=null;lastOwned=performance.now()}
+ function consume(e){if(e.cancelable)e.preventDefault();e.stopImmediatePropagation();lastOwned=performance.now()}
+ function handler(e){
+  if(!callback||!e.isTrusted)return;
+  if(e.type==='touchstart'){
+   if(!owned){
+    if(e.target!==canvas||e.touches.length!==1)return;
+    const t=e.changedTouches[0];if(!t)return;owned=true;touchId=t.identifier;
+    if(window.zalpMusicGesture)window.zalpMusicGesture(e);
+    consume(e);send('start',t,touchId);return
+   }
+   consume(e);
+   if(e.touches.length>1&&touchId!==null){send('cancel',null,touchId);touchId=null}
+   return
+  }
+  if(!owned)return;
+  consume(e);
+  const id=touchId;const t=Array.from(e.changedTouches).find(x=>x.identifier===id);
+  if(e.type==='touchcancel'){if(id!==null)send('cancel',null,id);touchId=null}
+  else if(e.type==='touchmove'&&t)send('move',t,id);
+  else if(e.type==='touchend'&&t){if(window.zalpMusicGesture)window.zalpMusicGesture(e);send('end',t,id);touchId=null}
+  if(e.touches.length===0){owned=false;touchId=null}
+ }
+ for(const n of ['touchstart','touchmove','touchend','touchcancel'])window.addEventListener(n,handler,{capture:true,passive:false});
+ for(const n of ['mousedown','mouseup','click'])window.addEventListener(n,e=>{if(callback&&e.sourceCapabilities?.firesTouchEvents===true&&(owned||performance.now()-lastOwned<450)&&e.target===canvas)consume(e)},{capture:true,passive:false});
+ window.addEventListener('pagehide',cancel);window.addEventListener('blur',cancel);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)cancel()});
+ window.zalpTouchBridge={
+  activate(id,fn){if(typeof fn!=='function'||Number(navigator.maxTouchPoints||0)<=0)return false;if(owner!==id)cancel();owner=id;callback=fn;return true},
+  deactivate(id){if(owner===id){cancel();owner='';callback=null}},
+  status(){return {active:!!callback,owned,touchId}}
+ };
 }());
 </script>
 		<noscript>
@@ -150,10 +234,10 @@ body {
 			<div id="status-notice"></div>
 		</div>
 
-		<script>window.zalpBuild="deb295b334f8";</script>
-		<script src="index.js?v=deb295b334f8"></script>
+		<script>window.zalpBuild="9c3e9fc535fe";</script>
+		<script src="index.js?v=9c3e9fc535fe"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":39290736,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":43915952,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -308,6 +392,8 @@ if (zalpTitleNode) new MutationObserver(() => {
 		}).then(() => {
 			setStatusMode('hidden');
 			if(window.zalpMusicReady)window.zalpMusicReady();
+			if(window.zalpHapticsReady)window.zalpHapticsReady();
+			const releaseLabel=document.getElementById("zalp-build-label");releaseLabel.textContent="v159 · "+String(window.zalpBuild||"").slice(0,8)+" · музыка 2";releaseLabel.hidden=false;
 		}, displayFailureNotice);
 	}
 }());

@@ -162,7 +162,7 @@ const Preloader = /** @constructor */ function () { // eslint-disable-line no-un
 		return (file.endsWith('.wasm') ? fetch('engine.bin?v='+window.zalpBuild).then(res=>{
  if(!res.ok) throw Error('Game engine');
  return new Response(res.body.pipeThrough(new DecompressionStream('gzip')), {headers:{'Content-Type':'application/wasm'}});
-}) : file.endsWith('.pck') ? Promise.all(["game-00.bin", "game-01.bin", "game-02.bin", "game-03.bin", "game-04.bin"].map(name=>fetch(name+'?v='+window.zalpBuild).then(r=>{if(!r.ok)throw Error('Game data '+name);return r.arrayBuffer()}))).then(parts=>new Response(new Blob(parts),{headers:{'Content-Length':'39290736','Content-Type':'application/octet-stream'}})) : fetch(file+'?v='+window.zalpBuild)).then(function (response) {
+}) : file.endsWith('.pck') ? Promise.all(["game-00.bin", "game-01.bin", "game-02.bin", "game-03.bin", "game-04.bin", "game-05.bin"].map(name=>fetch(name+'?v='+window.zalpBuild).then(r=>{if(!r.ok)throw Error('Game data '+name);return r.arrayBuffer()}))).then(parts=>new Response(new Blob(parts),{headers:{'Content-Length':'43915952','Content-Type':'application/octet-stream'}})) : fetch(file+'?v='+window.zalpBuild)).then(function (response) {
 			if (!response.ok) {
 				return Promise.reject(new Error(`Failed loading file '${file}'`));
 			}
