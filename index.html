@@ -99,7 +99,7 @@ body {
 		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
 <link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
 
-	<link rel="manifest" href="manifest.webmanifest?v=9c3e9fc535fe">
+	<link rel="manifest" href="manifest.webmanifest?v=e720194b9acd">
 	</head>
 	<body>
 		<canvas id="canvas">
@@ -132,7 +132,7 @@ body {
   try{Promise.resolve(audio.play()).then(()=>{if(g!==generation)return;activated=true;if(!eligible())audio.pause()}).catch(()=>{}).finally(()=>{if(pending===g)pending=-1;sync()})}
   catch(_){if(pending===g)pending=-1;sync()}
  }
- function gesture(ev){if(ev.target===button||button.contains(ev.target)||ev.target===document.getElementById("zalp-haptics-toggle")||document.hidden||!pageActive)return;foreground=true;start()}
+ function gesture(ev){if(ev.target===button||button.contains(ev.target)||ev.target===document.getElementById("zalp-haptics-toggle")||ev.target===document.getElementById("zalp-update-toggle")||document.hidden||!pageActive)return;foreground=true;start()}
  button.addEventListener('click',ev=>{ev.stopPropagation();if(!audio.paused||pending===generation){enabled=false;prefSave();audio.pause()}else{enabled=true;prefSave();foreground=true;if(mediaError)loadTrack(index);start()}sync()});
  for(const name of ['pointerdown','touchend','keydown','click'])document.addEventListener(name,gesture,{capture:true,passive:true});
  audio.addEventListener('ended',()=>{if(!audio.ended)return;loadTrack(index+1);if(eligible())start();sync()});
@@ -174,11 +174,11 @@ body {
  button.addEventListener('click',ev=>{ev.stopPropagation();if(!supported)return;enabled=!enabled;remember();sync()});
  window.zalpHapticsReady=function(){ready=true;sync()};
  window.zalpHapticsPulse=function(kind){
-   if(kind!=='bomb'||!ready||!supported||!enabled||document.hidden||document.visibilityState!=='visible')return false;
+   if((kind!=='bomb'&&kind!=='lightning')||!ready||!supported||!enabled||document.hidden||document.visibilityState!=='visible')return false;
    if(navigator.userActivation ? !navigator.userActivation.hasBeenActive : !hadGesture)return false;
    const now=performance.now();if(now-last<350)return false;
    // Single bounded pulse, no amplitude guarantee, no chained pattern.
-   try{const ok=navigator.vibrate(75);if(ok===false)return false;last=now;return true}catch(_){return false}
+   try{const ok=navigator.vibrate(kind==='bomb'?120:45);if(ok===false)return false;last=now;return true}catch(_){return false}
  };
  sync();
 }());
@@ -234,10 +234,46 @@ body {
 			<div id="status-notice"></div>
 		</div>
 
-		<script>window.zalpBuild="9c3e9fc535fe";</script>
-		<script src="index.js?v=9c3e9fc535fe"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":43915952,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+/* Isolated proposed v161 checker. No service worker, no auto reload. */
+(function(){
+ 'use strict';
+ const base=new URL('./',location.href),valid=t=>typeof t==='string'&&/^[a-f0-9]{12}$/.test(t);
+ let snapshot=null,safe=false,newTag='',checking=null,updating=false,revision=0,button=null,interval=0,requestSerial=0,pendingSnapshot=null,statusMsg='',statusTimer=0;
+ const visible=()=>!document.hidden&&document.visibilityState==='visible';
+ const locked=()=>window.zalpBoosterStore?.status()==='held';
+ function isSafe(){return safe&&visible()&&locked()&&typeof snapshot==='function'}
+ function sync(){if(!button)return;const show=visible()&&locked()&&!!newTag,enabled=isSafe()&&!updating;button.hidden=!show;button.disabled=!enabled;button.style.pointerEvents=enabled?'auto':'none';button.textContent=updating?'Сохраняем…':enabled?(statusMsg||'Новая версия · Обновить'):'Обновление доступно · после боя';const label=document.getElementById('zalp-build-label');if(label)label.style.visibility=show?'hidden':'';if(show){const canvas=document.querySelector('canvas'),top=Math.ceil(canvas?.getBoundingClientRect().bottom||innerHeight-72)+1,limits=['zalp-music-toggle','zalp-haptics-toggle'].map(id=>document.getElementById(id)).filter(el=>el&&!el.hidden).map(el=>el.getBoundingClientRect().top),limit=limits.length?Math.min(...limits):innerHeight-28;button.style.top=top+'px';button.style.height=Math.max(12,Math.min(22,Math.floor(limit-top-1)))+'px';button.style.bottom='auto';}}
+ async function fetchText(u){const ctl=new AbortController(),tm=setTimeout(()=>ctl.abort(),7000);try{const r=await fetch(u,{cache:'no-store',credentials:'same-origin',redirect:'error',signal:ctl.signal});if(!r.ok||new URL(r.url).origin!==base.origin)return null;return await r.text()}catch(_){return null}finally{clearTimeout(tm)}}
+ async function remote(){if(!visible()||!valid(window.zalpBuild))return '';const url=new URL('version.txt',base);url.searchParams.set('_',String(Date.now()));const text=await fetchText(url);const tag=text?.trim();if(!valid(tag)||tag===window.zalpBuild||!visible())return '';
+  const htmlUrl=new URL(base);htmlUrl.searchParams.set('__zalp_update',tag);htmlUrl.searchParams.set('_',String(Date.now()));const html=await fetchText(htmlUrl);if(!html||html.length>1048576||!visible())return '';
+  const tags=[...html.matchAll(/window\.zalpBuild\s*=\s*["']([a-f0-9]{12})["']\s*;/g)];return tags.length===1&&tags[0][1]===tag?tag:'';
+ }
+ async function checkNow(){if(checking)return checking;if(!visible()||!snapshot)return;checking=(async()=>{newTag=await remote();sync()})().finally(()=>{checking=null});return checking}
+ function parse(raw){if(typeof raw!=='string'||raw.length>2097152)return null;try{const rows=JSON.parse(raw);if(!Array.isArray(rows)||rows.length>12)return null;const seen=new Set();for(const e of rows){if(!e||typeof e.key!=='string'||!/^\/userfs\/(?:godot\/app_userdata\/[^/]+|[^/]+)\/zalp_[A-Za-z0-9_]+\.cfg$/.test(e.key)||typeof e.b64!=='string'||seen.has(e.key))return null;seen.add(e.key);atob(e.b64)}return rows}catch(_){return null}}
+ async function durable(rows){if(!locked()||typeof indexedDB==='undefined'||typeof indexedDB.databases!=='function')return false;let db;
+  try{const desc=(await indexedDB.databases()).find(d=>d.name==='/userfs');if(!desc||!desc.version)return rows.length===0;
+   db=await new Promise((resolve,reject)=>{const r=indexedDB.open(desc.name,desc.version);r.onupgradeneeded=()=>{r.transaction.abort();reject(new Error('schema changed'))};r.onblocked=()=>reject(new Error('blocked'));r.onerror=()=>reject(r.error);r.onsuccess=()=>resolve(r.result)});
+   if(!db.objectStoreNames.contains('FILE_DATA'))return rows.length===0;
+   return await new Promise((resolve,reject)=>{const tx=db.transaction('FILE_DATA','readonly');let good=true;for(const row of rows){const r=tx.objectStore('FILE_DATA').get(row.key);r.onsuccess=()=>{const actual=r.result?.contents?new Uint8Array(r.result.contents):null,expected=Uint8Array.from(atob(row.b64),x=>x.charCodeAt(0));if(!actual||actual.length!==expected.length||!actual.every((v,i)=>v===expected[i]))good=false};r.onerror=()=>{good=false}}tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);tx.oncomplete=()=>resolve(good)});
+  }catch(_){return false}finally{if(db)db.close()}
+ }
+ function requestSnapshot(){return new Promise(resolve=>{const id=String(++requestSerial),finish=raw=>{if(pendingSnapshot?.id!==id)return;clearTimeout(pendingSnapshot.timer);pendingSnapshot=null;resolve(typeof raw==='string'?raw:'')};pendingSnapshot={id,finish,timer:setTimeout(()=>finish(''),1200)};try{snapshot(id)}catch(_){finish('')}})} 
+ async function attempt(){if(updating||!newTag||!isSafe())return;const tag=newTag,rev=revision;let navigating=false;clearTimeout(statusTimer);statusMsg='';updating=true;sync();try{const checked=await remote();if(checked!==tag||revision!==rev||!isSafe())return;let raw=await requestSnapshot();const rows=parse(raw);if(rows===null)return;const deadline=performance.now()+12000;
+   while(isSafe()&&revision===rev&&performance.now()<deadline){if(await requestSnapshot()!==raw)return;if(await durable(rows)){if(isSafe()&&revision===rev&&await requestSnapshot()===raw&&isSafe()&&revision===rev){navigating=true;if(location.href===base.href)location.reload();else location.replace(base.href);return}return}await new Promise(r=>setTimeout(r,180))}
+  }finally{updating=false;if(!navigating&&isSafe()){statusMsg='Не обновлено · Повторить';statusTimer=setTimeout(()=>{statusMsg='';sync()},6000)}sync()}}
+ function install(fn){if(typeof fn!=='function'||snapshot)return false;snapshot=fn;button=document.createElement('button');button.type='button';button.id='zalp-update-toggle';button.hidden=true;button.setAttribute('aria-label','Доступна новая версия. Обновить игру после сохранения');button.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:max(42px,calc(env(safe-area-inset-bottom) + 34px));z-index:3;height:24px;max-width:95%;padding:2px 8px;border-radius:6px;border:1px solid #c7a560;background:#173c3a;color:#fff1c8;font:600 11px/1.1 system-ui,sans-serif;cursor:pointer;touch-action:manipulation;white-space:nowrap';button.addEventListener('click',e=>{e.stopPropagation();if(e.isTrusted)attempt()});document.body.appendChild(button);
+   interval=setInterval(()=>{if(visible())checkNow()},60000);document.addEventListener('visibilitychange',()=>{sync();if(visible())checkNow()});window.addEventListener('resize',sync,{passive:true});if(window.visualViewport)window.visualViewport.addEventListener('resize',sync,{passive:true});window.addEventListener('pagehide',()=>{revision++;safe=false;sync()});checkNow();return true}
+ window.zalpUpdate={install,setSafe(v){const next=v===true;if(next!==safe){safe=next;revision++;sync()}},checkNow,provideSnapshot(id,raw){if(pendingSnapshot?.id===id)pendingSnapshot.finish(raw)}};
+}());
+
+
+
+</script>
+		<script>window.zalpBuild="e720194b9acd";</script>
+		<script src="index.js?v=e720194b9acd"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":43935696,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -393,7 +429,7 @@ if (zalpTitleNode) new MutationObserver(() => {
 			setStatusMode('hidden');
 			if(window.zalpMusicReady)window.zalpMusicReady();
 			if(window.zalpHapticsReady)window.zalpHapticsReady();
-			const releaseLabel=document.getElementById("zalp-build-label");releaseLabel.textContent="v159 · "+String(window.zalpBuild||"").slice(0,8)+" · музыка 2";releaseLabel.hidden=false;
+			const releaseLabel=document.getElementById("zalp-build-label");releaseLabel.textContent="v161 · "+String(window.zalpBuild||"").slice(0,8)+" · музыка 2";releaseLabel.hidden=false;
 		}, displayFailureNotice);
 	}
 }());
