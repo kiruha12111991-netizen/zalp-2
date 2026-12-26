@@ -96,31 +96,47 @@ body {
 			Your browser does not support the canvas tag.
 		</canvas>
 
-<audio id="zalp-music" preload="none" loop playsinline>
- <source src="theme_running_flag.ogg?v=0e346d1b" type="audio/ogg">
- <source src="theme_running_flag.mp3?v=0e346d1b" type="audio/mpeg">
-</audio>
+<audio id="zalp-music" preload="none" playsinline></audio>
 <button id="zalp-music-toggle" type="button" hidden aria-pressed="false"></button>
 <script>
 (function(){
  const audio=document.getElementById('zalp-music'),button=document.getElementById('zalp-music-toggle');
+ const tracks=[{"title":"Солнечный рейд","stem":"theme0","tag":"5c854a65"},{"title":"Танец на палубе","stem":"theme1","tag":"571905db"},{"title":"Лунная бухта","stem":"theme2","tag":"66de0f58"},{"title":"Чёрный шквал","stem":"theme3_black_squall","tag":"316da08c"},{"title":"Перед залпом","stem":"theme4_before_broadside","tag":"b738120e"},{"title":"Штормовой галс","stem":"theme5_storm_tack","tag":"61ec693a"},{"title":"Бегущий флаг","stem":"theme_running_flag","tag":"0e346d1b"},{"title":"Последний фрегат","stem":"theme7_last_frigate","tag":"207daf37"}];
  const pref='zalp2-music-enabled-v1';
- let enabled=true,ready=false,pending=false,activated=false;
+ let enabled=true,ready=false,activated=false,foreground=true,pageActive=true,index=0,codec='',generation=0,pending=-1,mediaError=false;
  try{enabled=localStorage.getItem(pref)!=='0'}catch(_){}
- audio.volume=.34;
- function sync(){const active=enabled&&!audio.paused&&!audio.ended;button.textContent=active?'♫ Музыка: вкл.':(enabled?'♫ Включить музыку':'♫ Музыка: выкл.');button.setAttribute('aria-pressed',String(active));button.setAttribute('aria-label',active?'Выключить музыку':'Включить музыку');}
+ audio.volume=.34;audio.loop=false;
+ function eligible(){return ready&&enabled&&foreground&&pageActive&&!document.hidden}
+ function sync(){const playing=enabled&&!audio.paused&&!audio.ended;button.textContent=playing?'♫ Музыка: вкл.':(enabled?'♫ Включить музыку':'♫ Музыка: выкл.');button.title=tracks[index].title;button.setAttribute('aria-pressed',String(playing));button.setAttribute('aria-label',playing?'Выключить музыку':'Включить музыку')}
  function prefSave(){try{localStorage.setItem(pref,enabled?'1':'0')}catch(_){}}
- function start(){if(!ready||!enabled||document.hidden||pending||!audio.paused)return;pending=true;
-  try{const result=audio.play();Promise.resolve(result).then(()=>{activated=true;if(!enabled||document.hidden)audio.pause();}).catch(()=>{}).finally(()=>{pending=false;sync()});}catch(_){pending=false;sync()}
+ function loadTrack(i,forceMp3=false){
+  generation++;pending=-1;audio.pause();index=(i+tracks.length)%tracks.length;mediaError=false;
+  codec=(!forceMp3&&audio.canPlayType('audio/ogg; codecs="vorbis"'))?'ogg':'mp3';
+  const t=tracks[index];audio.src=t.stem+'.'+codec+'?v='+t.tag;audio.load();sync()
  }
- function gesture(ev){if(ev.target===button||button.contains(ev.target))return;start()}
- button.addEventListener('click',ev=>{ev.stopPropagation();if(!audio.paused||pending){enabled=false;prefSave();audio.pause();}else{enabled=true;prefSave();start()}sync();});
+ function start(){
+  if(!eligible()||pending===generation||!audio.paused||mediaError||!audio.src)return;
+  const g=generation;pending=g;
+  try{Promise.resolve(audio.play()).then(()=>{if(g!==generation)return;activated=true;if(!eligible())audio.pause()}).catch(()=>{}).finally(()=>{if(pending===g)pending=-1;sync()})}
+  catch(_){if(pending===g)pending=-1;sync()}
+ }
+ function gesture(ev){if(ev.target===button||button.contains(ev.target)||document.hidden||!pageActive)return;foreground=true;start()}
+ button.addEventListener('click',ev=>{ev.stopPropagation();if(!audio.paused||pending===generation){enabled=false;prefSave();audio.pause()}else{enabled=true;prefSave();foreground=true;if(mediaError)loadTrack(index);start()}sync()});
  for(const name of ['pointerdown','touchend','keydown','click'])document.addEventListener(name,gesture,{capture:true,passive:true});
- for(const name of ['playing','pause','ended','error'])audio.addEventListener(name,sync);
- document.addEventListener('visibilitychange',()=>{if(document.hidden)audio.pause();else if(activated)start()});
- function reserve(){const height=window.innerHeight||document.documentElement.clientHeight;const pad=Math.min(72,height*.12);document.documentElement.style.setProperty('--zalp-safe-scale',String((height-pad)/height));}
+ audio.addEventListener('ended',()=>{if(!audio.ended)return;loadTrack(index+1);if(eligible())start();sync()});
+ audio.addEventListener('error',()=>{if(codec==='ogg'){loadTrack(index,true);if(eligible()&&activated)start()}else{mediaError=true;sync()}});
+ for(const name of ['playing','pause'])audio.addEventListener(name,sync);
+ function background(){foreground=false;audio.pause();sync()}
+ function foregroundNow(){foreground=true;if(activated&&eligible())start()}
+ window.addEventListener('blur',background);window.addEventListener('focus',foregroundNow);
+ window.addEventListener('pagehide',()=>{pageActive=false;background()});
+ window.addEventListener('pageshow',()=>{pageActive=true;if(!document.hidden&&document.hasFocus())foregroundNow()});
+ document.addEventListener('freeze',()=>{pageActive=false;background()});
+ document.addEventListener('resume',()=>{pageActive=true;if(!document.hidden&&document.hasFocus())foregroundNow()});
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)background();else if(document.hasFocus())foregroundNow()});
+ function reserve(){const height=window.innerHeight||document.documentElement.clientHeight;const pad=Math.min(72,height*.12);document.documentElement.style.setProperty('--zalp-safe-scale',String((height-pad)/height))}
  window.addEventListener('resize',reserve,{passive:true});if(window.visualViewport)window.visualViewport.addEventListener('resize',reserve,{passive:true});
- window.zalpMusicReady=function(){ready=true;reserve();button.hidden=false;sync()};
+ window.zalpMusicReady=function(){if(ready)return;ready=true;reserve();button.hidden=false;loadTrack(0);sync()};
  sync();
 }());
 </script>
