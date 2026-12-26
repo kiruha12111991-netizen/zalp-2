@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ru">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
+		<title>Залп 2 — Морские дуэли</title>
+		<meta name="description" content="Морские дуэли: собирайте фишки, управляйте экипажем, открывайте острова и побеждайте корабли.">
+		<meta name="theme-color" content="#061e2a">
+		<style>
+html, body, #canvas {
+	margin: 0;
+	padding: 0;
+	border: 0;
+}
+
+body {
+	color: white;
+	background-color: black;
+	overflow: hidden;
+	touch-action: none;
+}
+
+#canvas {
+	display: block;
+}
+
+#canvas:focus {
+	outline: none;
+}
+
+#status, #status-splash, #status-progress {
+	position: absolute;
+	left: 0;
+	right: 0;
+}
+
+#status, #status-splash {
+	top: 0;
+	bottom: 0;
+}
+
+#status {
+	background-color: #242424;
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	align-items: center;
+	visibility: hidden;
+}
+
+#status-splash {
+	max-height: 100%;
+	max-width: 100%;
+	margin: auto;
+}
+
+#status-progress, #status-notice {
+	display: none;
+}
+
+#status-progress {
+	bottom: 10%;
+	width: 50%;
+	margin: 0 auto;
+}
+
+#status-notice {
+	background-color: #5b3943;
+	border-radius: 0.5rem;
+	border: 1px solid #9b3943;
+	color: #e0e0e0;
+	font-family: 'Noto Sans', 'Droid Sans', Arial, sans-serif;
+	line-height: 1.3;
+	margin: 0 2rem;
+	overflow: hidden;
+	padding: 1rem;
+	text-align: center;
+	z-index: 1;
+}
+
+#canvas { transform: scale(var(--zalp-safe-scale, 1)); transform-origin: top center; }
+#zalp-music-toggle {
+ position:fixed;left:max(10px,env(safe-area-inset-left));bottom:max(12px,env(safe-area-inset-bottom));
+ z-index:2;padding:9px 13px;background:linear-gradient(#1b5156,#123037);border:1px solid #c7a560;
+ border-radius:12px;color:#fff1c8;font:600 13px/1.2 system-ui,sans-serif;cursor:pointer;touch-action:manipulation;
+}
+#zalp-music-toggle[hidden] {display:none}
+#zalp-music-toggle:focus-visible {outline:2px solid #ffe3a5;outline-offset:2px}
+		</style>
+		<link id="-gd-engine-icon" rel="icon" type="image/png" href="index.icon.png" />
+<link rel="apple-touch-icon" href="index.apple-touch-icon.png"/>
+
+	<link rel="manifest" href="manifest.webmanifest?v=efe3ecb4a7db">
+	</head>
+	<body>
+		<canvas id="canvas">
+			Your browser does not support the canvas tag.
+		</canvas>
+
+<audio id="zalp-music" preload="none" loop playsinline>
+ <source src="theme_running_flag.ogg?v=0e346d1b" type="audio/ogg">
+ <source src="theme_running_flag.mp3?v=0e346d1b" type="audio/mpeg">
+</audio>
+<button id="zalp-music-toggle" type="button" hidden aria-pressed="false"></button>
+<script>
+(function(){
+ const audio=document.getElementById('zalp-music'),button=document.getElementById('zalp-music-toggle');
+ const pref='zalp2-music-enabled-v1';
+ let enabled=true,ready=false,pending=false,activated=false;
+ try{enabled=localStorage.getItem(pref)!=='0'}catch(_){}
+ audio.volume=.34;
+ function sync(){const active=enabled&&!audio.paused&&!audio.ended;button.textContent=active?'♫ Музыка: вкл.':(enabled?'♫ Включить музыку':'♫ Музыка: выкл.');button.setAttribute('aria-pressed',String(active));button.setAttribute('aria-label',active?'Выключить музыку':'Включить музыку');}
+ function prefSave(){try{localStorage.setItem(pref,enabled?'1':'0')}catch(_){}}
+ function start(){if(!ready||!enabled||document.hidden||pending||!audio.paused)return;pending=true;
+  try{const result=audio.play();Promise.resolve(result).then(()=>{activated=true;if(!enabled||document.hidden)audio.pause();}).catch(()=>{}).finally(()=>{pending=false;sync()});}catch(_){pending=false;sync()}
+ }
+ function gesture(ev){if(ev.target===button||button.contains(ev.target))return;start()}
+ button.addEventListener('click',ev=>{ev.stopPropagation();if(!audio.paused||pending){enabled=false;prefSave();audio.pause();}else{enabled=true;prefSave();start()}sync();});
+ for(const name of ['pointerdown','touchend','keydown','click'])document.addEventListener(name,gesture,{capture:true,passive:true});
+ for(const name of ['playing','pause','ended','error'])audio.addEventListener(name,sync);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)audio.pause();else if(activated)start()});
+ function reserve(){const height=window.innerHeight||document.documentElement.clientHeight;const pad=Math.min(72,height*.12);document.documentElement.style.setProperty('--zalp-safe-scale',String((height-pad)/height));}
+ window.addEventListener('resize',reserve,{passive:true});if(window.visualViewport)window.visualViewport.addEventListener('resize',reserve,{passive:true});
+ window.zalpMusicReady=function(){ready=true;reserve();button.hidden=false;sync()};
+ sync();
+}());
+</script>
+		<noscript>
+			Your browser does not support JavaScript.
+		</noscript>
+
+		<div id="status">
+			<img id="status-splash" src="index.png" alt="">
+			<progress id="status-progress"></progress>
+			<div id="status-notice"></div>
+		</div>
+
+		<script>window.zalpBuild="efe3ecb4a7db";</script>
+		<script src="index.js?v=efe3ecb4a7db"></script>
+		<script>
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":38853328,"index.wasm":35376909},"focusCanvas":true,"gdextensionLibs":[]};
+const GODOT_THREADS_ENABLED = false;
+const engine = new Engine(GODOT_CONFIG);
+
+// Keep the public product title even if Godot sets its internal project name.
+// Storage identity and the accepted game source remain unchanged.
+const zalpPublicTitle = 'Залп 2 — Морские дуэли';
+document.title = zalpPublicTitle;
+const zalpTitleNode = document.querySelector('title');
+if (zalpTitleNode) new MutationObserver(() => {
+    if (document.title !== zalpPublicTitle) document.title = zalpPublicTitle;
+}).observe(zalpTitleNode, {childList:true,characterData:true,subtree:true});
+
+
+(async function () {
+	const statusOverlay = document.getElementById('status');
+	const statusProgress = document.getElementById('status-progress');
+	const statusNotice = document.getElementById('status-notice');
+
+	let initializing = true;
+	let statusMode = '';
+
+	function setStatusMode(mode) {
+		if (statusMode === mode || !initializing) {
+			return;
+		}
+		if (mode === 'hidden') {
+			statusOverlay.remove();
+			initializing = false;
+			return;
+		}
+		statusOverlay.style.visibility = 'visible';
+		statusProgress.style.display = mode === 'progress' ? 'block' : 'none';
+		statusNotice.style.display = mode === 'notice' ? 'block' : 'none';
+		statusMode = mode;
+	}
+
+	function setStatusNotice(text) {
+		while (statusNotice.lastChild) {
+			statusNotice.removeChild(statusNotice.lastChild);
+		}
+		const lines = text.split('\n');
+		lines.forEach((line) => {
+			statusNotice.appendChild(document.createTextNode(line));
+			statusNotice.appendChild(document.createElement('br'));
+		});
+	}
+
+	function displayFailureNotice(err) {
+		console.error(err);
+		if (err instanceof Error) {
+			setStatusNotice(err.message);
+		} else if (typeof err === 'string') {
+			setStatusNotice(err);
+		} else {
+			setStatusNotice('An unknown error occured');
+		}
+		setStatusMode('notice');
+		initializing = false;
+	}
+
+	// One live writer for the local offline profile. Other tabs must not start Godot.
+	const storeGate = { mode: 'unsupported', pending: null };
+	window.zalpBoosterStore = {
+		canSpend: () => storeGate.mode === 'held' && typeof indexedDB !== 'undefined' && typeof indexedDB.databases === 'function',
+		status: () => storeGate.mode,
+		ack: (token) => storeGate.pending && storeGate.pending.token === token ? storeGate.pending.state : 'missing',
+		cancel: (token) => { if(storeGate.pending && storeGate.pending.token===token) storeGate.pending.state='cancelled'; },
+		begin: (token, key, encoded) => {
+			if (!window.zalpBoosterStore.canSpend() || typeof key !== 'string' || !key.startsWith('/userfs/') || !key.endsWith('/zalp_duel_profile_boss.cfg')) return false;
+			if (storeGate.pending && storeGate.pending.state === 'pending') return false;
+			const job = {token, state:'pending'};
+			storeGate.pending = job;
+			(async () => {
+				let expected;
+				try { expected=Uint8Array.from(atob(encoded), c=>c.charCodeAt(0)); } catch (_) {job.state='failed';return;}
+				const deadline=performance.now()+12000;
+				while (job.state==='pending' && storeGate.mode==='held' && performance.now()<deadline) {
+					let db;
+					try {
+						const desc=(await indexedDB.databases()).find(d=>d.name==='/userfs');
+						if (desc && desc.version) {
+							db=await new Promise((resolve,reject)=>{const r=indexedDB.open(desc.name,desc.version);r.onupgradeneeded=()=>{r.transaction.abort();reject(new Error('DB changed'));};r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);r.onblocked=()=>reject(new Error('DB blocked'));});
+							const got=await new Promise((resolve,reject)=>{const tx=db.transaction('FILE_DATA','readonly');const r=tx.objectStore('FILE_DATA').get(key);let v=null;r.onsuccess=()=>{v=r.result;};r.onerror=()=>reject(r.error);tx.onabort=()=>reject(tx.error);tx.oncomplete=()=>resolve(v);});
+							const actual=got && got.contents ? new Uint8Array(got.contents) : null;
+							if (job.state==='pending' && actual && actual.length===expected.length && actual.every((v,i)=>v===expected[i])) {job.state='committed';return;}
+						}
+					} catch (_) { /* Emscripten may be syncing; retry actual durable read. */ }
+					finally { if (db) db.close(); }
+					await new Promise(resolve=>setTimeout(resolve,150));
+				}
+				job.state='unknown';
+			})().catch(()=>{job.state='unknown';});
+			return true;
+		}
+	};
+	if (navigator.locks && typeof navigator.locks.request === 'function') {
+		const acquired=await new Promise(resolve=>{
+			let resolved=false; const done=(ok)=>{if(!resolved){resolved=true;resolve(ok);}};
+			navigator.locks.request('zalp-local-profile-writer-v1',{mode:'exclusive',ifAvailable:true},lock=>{
+				if(!lock){storeGate.mode='blocked';done(false);return;}
+				storeGate.mode='held';done(true);
+				return new Promise(()=>{}); // actual document lifetime; release automatically when closed/reloaded
+			}).catch(()=>{storeGate.mode='unsupported';done(true);});
+		});
+		if(!acquired){
+			setStatusNotice('Игра уже открыта в другой вкладке. Закрой её и обнови страницу.');
+			const reload=document.createElement('button');reload.textContent='Обновить страницу';reload.style.cssText='display:block;margin:1rem auto 0;padding:.65rem 1.2rem;background:#176e62;border:1px solid #e7c068;border-radius:.5rem;color:white;font:inherit;cursor:pointer';reload.onclick=()=>window.location.reload();statusNotice.appendChild(reload);
+			setStatusMode('notice');return;
+		}
+	}
+
+	const missing = Engine.getMissingFeatures({
+		threads: GODOT_THREADS_ENABLED,
+	});
+
+	if (missing.length !== 0) {
+		if (GODOT_CONFIG['serviceWorker'] && GODOT_CONFIG['ensureCrossOriginIsolationHeaders'] && 'serviceWorker' in navigator) {
+			// There's a chance that installing the service worker would fix the issue
+			Promise.race([
+				navigator.serviceWorker.getRegistration().then((registration) => {
+					if (registration != null) {
+						return Promise.reject(new Error('Service worker already exists.'));
+					}
+					return registration;
+				}).then(() => engine.installServiceWorker()),
+				// For some reason, `getRegistration()` can stall
+				new Promise((resolve) => {
+					setTimeout(() => resolve(), 2000);
+				}),
+			]).catch((err) => {
+				console.error('Error while registering service worker:', err);
+			}).then(() => {
+				window.location.reload();
+			});
+		} else {
+			// Display the message as usual
+			const missingMsg = 'Error\nThe following features required to run Godot projects on the Web are missing:\n';
+			displayFailureNotice(missingMsg + missing.join('\n'));
+		}
+	} else {
+		setStatusMode('progress');
+		engine.startGame({
+			'onProgress': function (current, total) {
+				if (current > 0 && total > 0) {
+					statusProgress.value = current;
+					statusProgress.max = total;
+				} else {
+					statusProgress.removeAttribute('value');
+					statusProgress.removeAttribute('max');
+				}
+			},
+		}).then(() => {
+			setStatusMode('hidden');
+			if(window.zalpMusicReady)window.zalpMusicReady();
+		}, displayFailureNotice);
+	}
+}());
+		</script>
+	</body>
+</html>
+
